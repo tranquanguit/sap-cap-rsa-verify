@@ -1,0 +1,29 @@
+{
+  "name": "rsa-verify",
+  "version": "1.0.0",
+  "description": "A simple CAP project.",
+  "dependencies": {
+    "@sap/cds": "^9.3.1",
+    "@sap/cds-dk": "^9.3.2",
+    "@sap/xssec": "^4.9.2",
+    "csv-parser": "^3.2.0",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@cap-js/sqlite": "^2",
+    "@sap/cds-dk": "^9"
+  },
+  "scripts": {
+    "start": "cds-serve"
+  },
+  "private": true,
+  "cds": {
+    "requires": {
+      "[production]": {
+        "auth": "xsuaa"
+      },
+      "html5-repo": true,
+      "portal": true
+    }
+  }
+}

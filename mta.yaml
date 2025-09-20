@@ -1,0 +1,115 @@
+_schema-version: 3.3.0
+ID: rsa-verify
+version: 1.0.0
+description: "A simple CAP project."
+parameters:
+  enable-parallel-deployments: true
+  deploy_mode: html5-repo
+build-parameters:
+  before-all:
+    - builder: custom
+      commands:
+        - npm ci
+        - npx cds build --production
+modules:
+  - name: rsa-verify-srv
+    type: nodejs
+    path: gen/srv
+    parameters:
+      instances: 1
+      buildpack: nodejs_buildpack
+    build-parameters:
+      builder: npm-ci
+    provides:
+      - name: srv-api # required by consumers of CAP services (e.g. approuter)
+        properties:
+          srv-url: ${default-url}
+    requires:
+      - name: rsa-verify-auth
+
+  - name: rsa-verify
+    type: approuter.nodejs
+    path: app/router
+    parameters:
+      keep-existing-routes: true
+      disk-quota: 256M
+      memory: 256M
+    requires:
+      - name: srv-api
+        group: destinations
+        properties:
+          name: srv-api # must be used in xs-app.json as well
+          url: ~{srv-url}
+          forwardAuthToken: true
+      - name: rsa-verify-auth
+      - name: rsa-verify-html5-runtime
+      - name: rsa-verify-portal
+    provides:
+      - name: app-api
+        properties:
+          app-protocol: ${protocol}
+          app-uri: ${default-uri}
+
+  # - name: rsa-verify-app-deployer
+  #   type: com.sap.application.content
+  #   path: gen
+  #   requires:
+  #     - name: rsa-verify-auth
+  #     - name: srv-api
+  #     - name: rsa-verify-html5-repo-host
+  #       parameters:
+  #         content-target: true
+  #         config:
+  #           HTML5Runtime_enabled: true
+  #   build-parameters:
+  #     build-result: app/
+  #     requires:
+
+
+  - name: rsa-verify-portal-deployer
+    type: com.sap.application.content
+    path: app/portal
+    requires:
+      - name: rsa-verify-portal
+        parameters:
+          content-target: true
+          service-key:
+            name: rsa-verify-portal-key
+            config:
+              content-endpoint: developer
+      - name: rsa-verify-auth
+      - name: rsa-verify-html5-repo-host
+      # - name: rsa-verify-app-deployer
+    deployed-after:
+      - rsa-verify-app-deployer
+resources:
+  - name: rsa-verify-auth
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: xsuaa
+      service-plan: application
+      path: ./xs-security.json
+      config:
+        xsappname: rsa-verify-${org}-${space}
+        tenant-mode: dedicated
+        oauth2-configuration:
+          redirect-uris:
+            - https://*~{app-api/app-uri}/**
+    requires:
+      - name: app-api
+
+  - name: rsa-verify-html5-repo-host
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: html5-apps-repo
+      service-plan: app-host
+  - name: rsa-verify-html5-runtime
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: html5-apps-repo
+      service-plan: app-runtime
+  - name: rsa-verify-portal
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: build-workzone-standard
+      service-plan: standard
